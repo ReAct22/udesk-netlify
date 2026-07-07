@@ -1,0 +1,11 @@
+{
+  "name": "udesk-ai-assist-netlify",
+  "version": "1.0.0",
+  "description": "Demo AI Agent Assistant Udesk untuk deploy di Netlify",
+  "scripts": {
+    "dev": "netlify dev"
+  },
+  "devDependencies": {
+    "netlify-cli": "^17.0.0"
+  }
+}

@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Simulasi Live Chat — Udesk AI Agent Assistant</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, Segoe UI, Arial, sans-serif;
+    background: #f4f5f7;
+    margin: 0;
+    padding: 20px;
+    display: flex;
+    gap: 20px;
+    justify-content: center;
+    align-items: flex-start;
+  }
+  .panel {
+    background: #fff;
+    border-radius: 10px;
+    padding: 18px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+  }
+  .chat-panel { width: 380px; flex-shrink: 0; }
+  .ai-panel { width: 460px; flex-shrink: 0; }
+  h2 { margin-top: 0; font-size: 15px; color: #333; }
+  h3 { font-size: 13px; color: #1976d2; margin: 0 0 6px 0; }
+  #log {
+    height: 340px;
+    overflow-y: auto;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    padding: 10px;
+    margin-bottom: 10px;
+    background: #fafafa;
+  }
+  .msg { margin-bottom: 8px; display: flex; }
+  .msg .bubble { padding: 7px 11px; border-radius: 14px; max-width: 80%; font-size: 13px; line-height: 1.4; }
+  .msg.customer { justify-content: flex-start; }
+  .msg.customer .bubble { background: #e8eaf6; color: #222; }
+  .msg.agent { justify-content: flex-end; }
+  .msg.agent .bubble { background: #1976d2; color: #fff; }
+  .input-row { display: flex; gap: 6px; margin-bottom: 6px; }
+  .input-row select { flex: 0 0 85px; font-size: 12px; }
+  .input-row input { flex: 1; padding: 7px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px; }
+  .input-row button { padding: 7px 12px; border: none; border-radius: 6px; background: #1976d2; color: #fff; cursor: pointer; font-size: 12px; }
+  .status { font-size: 11px; color: #888; }
+
+  .feature-block {
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+  .feature-block textarea, .feature-block input[type=text] {
+    width: 100%; padding: 7px; border: 1px solid #ccc; border-radius: 6px;
+    font-size: 12px; margin-bottom: 6px; font-family: inherit;
+  }
+  .feature-block button {
+    padding: 7px 12px; border: 1px solid #1976d2; background: #fff; color: #1976d2;
+    border-radius: 6px; cursor: pointer; font-size: 12px;
+  }
+  .feature-block button:hover { background: #e3f2fd; }
+  .result-box {
+    margin-top: 8px; border: 1px dashed #ccc; border-radius: 6px; padding: 8px;
+    background: #fafafa; font-size: 11px; white-space: pre-wrap; max-height: 160px; overflow-y: auto;
+  }
+</style>
+</head>
+<body>
+
+<div class="panel chat-panel">
+  <h2>💬 Simulasi Percakapan</h2>
+  <div id="log"></div>
+  <div class="input-row">
+    <select id="speaker">
+      <option value="Customer">Customer</option>
+      <option value="Agent">Agent</option>
+    </select>
+    <input type="text" id="messageInput" placeholder="Ketik pesan..." onkeydown="if(event.key==='Enter') sendMessage()">
+    <button onclick="sendMessage()">Kirim</button>
+  </div>
+  <div class="status">Total pesan: <span id="msgCount">0</span> — dipakai oleh fitur "AI Analysis & Summary" dan "Auto Data Extraction & Filling"</div>
+</div>
+
+<div class="panel ai-panel">
+  <h2>🤖 AI Agent Assistant (Udesk)</h2>
+
+  <!-- 1. Knowledge Recommendation -->
+  <div class="feature-block">
+    <h3>📚 Knowledge Recommendation</h3>
+    <input type="text" id="kbQuery" placeholder="Pertanyaan customer, mis: cara refund barang">
+    <button onclick="searchKnowledge()">Cari Artikel</button>
+    <div class="result-box" id="kbResult">Belum ada pencarian.</div>
+  </div>
+
+  <!-- 2. Re-paraphrase Reply -->
+  <div class="feature-block">
+    <h3>✍️ Re-paraphrase Reply</h3>
+    <textarea id="draftReply" rows="2" placeholder="Draft balasan agent yang mau diperhalus, mis: 'ok saya cek dulu ya'"></textarea>
+    <button onclick="paraphraseReply()">Perhalus Balasan</button>
+    <div class="result-box" id="paraphraseResult">Belum ada hasil.</div>
+  </div>
+
+  <!-- 3. AI Analysis & Summary -->
+  <div class="feature-block">
+    <h3>🧠 AI Analysis & Summary</h3>
+    <button onclick="runAnalysis()">Analisis Percakapan (Summary + Emosi)</button>
+    <div class="result-box" id="analysisResult">Belum ada hasil.</div>
+  </div>
+
+  <!-- 4. Auto Data Extraction & Filling -->
+  <div class="feature-block">
+    <h3>🗂️ Auto Data Extraction & Filling</h3>
+    <button onclick="runExtraction()">Ekstrak Field (Urgency + Contact Reason)</button>
+    <div class="result-box" id="extractResult">Belum ada hasil.</div>
+  </div>
+
+</div>
+
+<script>
+  let conversation = [];
+
+  function sendMessage() {
+    const speaker = document.getElementById('speaker').value;
+    const input = document.getElementById('messageInput');
+    const text = input.value.trim();
+    if (!text) return;
+    conversation.push({ speaker, text });
+    renderLog();
+    input.value = '';
+  }
+
+  function renderLog() {
+    const log = document.getElementById('log');
+    log.innerHTML = conversation.map(m => `
+      <div class="msg ${m.speaker === 'Customer' ? 'customer' : 'agent'}">
+        <div class="bubble"><strong>${m.speaker}:</strong> ${escapeHtml(m.text)}</div>
+      </div>
+    `).join('');
+    log.scrollTop = log.scrollHeight;
+    document.getElementById('msgCount').textContent = conversation.length;
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function buildTranscript() {
+    return conversation.map(m => `${m.speaker}: ${m.text}`).join('\n');
+  }
+
+  async function postJson(url, body) {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    return res.json();
+  }
+
+  // 1. Knowledge Recommendation
+  async function searchKnowledge() {
+    const query = document.getElementById('kbQuery').value.trim();
+    const box = document.getElementById('kbResult');
+    if (!query) { box.textContent = '⚠️ Isi pertanyaan customer dulu.'; return; }
+    box.textContent = '⏳ Mencari artikel...';
+    try {
+      const data = await postJson('/api/knowledge-search', { query });
+      box.textContent = JSON.stringify(data, null, 2);
+    } catch (err) { box.textContent = '❌ ' + err.message; }
+  }
+
+  // 2. Re-paraphrase Reply
+  async function paraphraseReply() {
+    const draftReply = document.getElementById('draftReply').value.trim();
+    const box = document.getElementById('paraphraseResult');
+    if (!draftReply) { box.textContent = '⚠️ Isi draft balasan dulu.'; return; }
+    box.textContent = '⏳ Memanggil AI Udesk (script_polishing)...';
+    try {
+      const data = await postJson('/api/ai-paraphrase', { draftReply });
+      box.textContent = JSON.stringify(data, null, 2);
+    } catch (err) { box.textContent = '❌ ' + err.message; }
+  }
+
+  // 3. AI Analysis & Summary
+  async function runAnalysis() {
+    const box = document.getElementById('analysisResult');
+    if (conversation.length === 0) { box.textContent = '⚠️ Belum ada percakapan.'; return; }
+    box.textContent = '⏳ Memanggil AI Udesk (session_summary + emotion_tags)...';
+    try {
+      const data = await postJson('/api/ai-analysis', { content: buildTranscript() });
+      box.textContent = JSON.stringify(data, null, 2);
+    } catch (err) { box.textContent = '❌ ' + err.message; }
+  }
+
+  // 4. Auto Data Extraction & Filling
+  async function runExtraction() {
+    const box = document.getElementById('extractResult');
+    if (conversation.length === 0) { box.textContent = '⚠️ Belum ada percakapan.'; return; }
+    box.textContent = '⏳ Memanggil AI Udesk (business_records_extraction)...';
+    try {
+      const data = await postJson('/api/ai-extract', { content: buildTranscript() });
+      box.textContent = JSON.stringify(data, null, 2);
+    } catch (err) { box.textContent = '❌ ' + err.message; }
+  }
+
+  renderLog();
+</script>
+
+</body>
+</html>

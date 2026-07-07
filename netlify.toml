@@ -1,0 +1,11 @@
+# Konfigurasi Netlify untuk project Udesk AI Agent Assistant demo
+
+[build]
+  functions = "netlify/functions"
+  publish = "public"
+
+# Supaya frontend tetap bisa fetch('/api/...') tanpa perlu tahu path panjang Netlify
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/:splat"
+  status = 200
